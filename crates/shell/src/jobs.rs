@@ -55,6 +55,7 @@ pub enum Msg {
     Towns(Vec<Town>),
     Events(Vec<Event>),
     Github(Vec<(Date, u8, u32)>),
+    R2d2(Option<smooth_core::r2d2::Ile>),
     Limits(Vec<Plan>, Found),
     Release(crate::update::Answer),
     /// How much of the new version is here, 0–1.
@@ -367,6 +368,16 @@ pub fn github(link: &Link, user: &str) {
         if let Ok(t) = os::web::get(&url) {
             link.send(Msg::Github(feeds::contributions(&t)));
         }
+    });
+}
+
+pub fn r2d2(link: &Link, url: &str) {
+    if !url.starts_with("https://") {
+        return;
+    }
+    let (link, url) = (link.clone(), url.to_string());
+    thread("r2d2", move || {
+        link.send(Msg::R2d2(os::web::get(&url).ok().and_then(|t| smooth_core::r2d2::Ile::parse(&t))));
     });
 }
 

@@ -102,8 +102,25 @@ fn detail(st: &State, i: Island) -> String {
             what + &all.join(", ")
         }
         Island::ScreenTime => span(st.screen.total(Date::of(st.now))),
+        Island::R2d2 => r2d2_words(st),
         _ => String::new(),
     }
+}
+
+/// What the R2-D2 island says, for those who cannot see it.
+fn r2d2_words(st: &State) -> String {
+    let Some(r) = &st.r2d2 else { return "R2-D2 injoignable".into() };
+    let mut all = vec![if st.r2d2_missed { "R2-D2 ne répond plus".to_string() } else { "R2-D2 en ligne".to_string() }];
+    if let Some(t) = r.inside() {
+        all.push(format!("{} à la maison", smooth_core::r2d2::degrees(t)));
+    }
+    if !r.telechargements.is_empty() {
+        all.push(format!("{} téléchargement(s)", r.telechargements.len()));
+    }
+    if r.late() > 0 {
+        all.push(format!("{} tâche(s) en retard", r.late()));
+    }
+    all.join(", ")
 }
 
 /// Islands that are one big button: what they are called and what they open.
@@ -137,6 +154,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Network => w("Network"),
         Island::Ai => w("AI limits"),
         Island::Github => w("GitHub"),
+        Island::R2d2 => Some(("R2-D2".into(), Act::Toggle(What::Widget(i)))),
         Island::ScreenTime => w("Screen time"),
         Island::Wallpaper => w("Wallpaper"),
         Island::ShowDesktop => Some((super::settings::island_name(i).into(), Act::ShowDesktop)),
@@ -404,6 +422,31 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.icon(g::BOLT, 14.0, c.dim);
                 f.gap(7.0);
                 f.text(tr("AI limits"), 12.5, 400, c.dim);
+            }
+        }
+        Island::R2d2 => {
+            let r = st.r2d2.as_ref();
+            let up = r.is_some() && !st.r2d2_missed;
+            f.add(10.0, |ui, r| ui.p.fill(r.center(8.0, 8.0), 4.0, if up { c.good } else { c.bad }));
+            f.gap(7.0);
+            f.text("R2", 13.0, 600, c.text);
+            if let Some(t) = r.and_then(|r| r.inside()) {
+                f.gap(9.0);
+                f.icon(g::HOME, 13.0, c.dim);
+                f.gap(5.0);
+                f.sized(&smooth_core::r2d2::degrees(t), "88,8°", 13.0, 600, c.text);
+            }
+            if let Some(n) = r.map(|r| r.telechargements.len()).filter(|n| *n > 0) {
+                f.gap(9.0);
+                f.icon(g::DOWNLOAD, 13.0, c.accent);
+                f.gap(4.0);
+                f.text(&n.to_string(), 13.0, 600, c.text);
+            }
+            if let Some(n) = r.map(|r| r.late()).filter(|n| *n > 0) {
+                f.gap(9.0);
+                f.icon(g::TODO, 13.0, c.warn);
+                f.gap(4.0);
+                f.text(&n.to_string(), 13.0, 600, c.text);
             }
         }
         Island::Github => {

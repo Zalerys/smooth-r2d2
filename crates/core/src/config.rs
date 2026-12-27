@@ -105,6 +105,7 @@ pub enum Island {
     Wallpaper,
     Tray,
     ShowDesktop,
+    R2d2,
 }
 
 impl Island {
@@ -122,6 +123,7 @@ impl Island {
         Island::Wallpaper,
         Island::Tray,
         Island::ShowDesktop,
+        Island::R2d2,
     ];
     /// The pill and the apps are the bar itself; the rest can be switched off.
     pub fn fixed(self) -> bool {
@@ -280,6 +282,8 @@ pub struct Games {
 #[serde(default)]
 pub struct Feeds {
     pub github: String,
+    /// R2-D2: the https address of `/api/smooth/ile`.
+    pub r2d2: String,
     pub calendars: Vec<String>,
     pub clipboard: bool,
 }
@@ -386,7 +390,7 @@ impl Default for Games {
 }
 impl Default for Feeds {
     fn default() -> Self {
-        Self { github: String::new(), calendars: vec![], clipboard: true }
+        Self { github: String::new(), r2d2: String::new(), calendars: vec![], clipboard: true }
     }
 }
 

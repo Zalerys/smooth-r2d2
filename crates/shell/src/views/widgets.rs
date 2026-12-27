@@ -32,6 +32,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
             Island::Github => (400.0, 260.0),
+            Island::R2d2 => (380.0, r2d2_height(st)),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
             Island::Wallpaper => (440.0, 460.0f32.min(max)),
             Island::Apps => {
@@ -132,6 +133,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         }
         Island::Ai => limits(ui, a),
         Island::Github => github(ui, a),
+        Island::R2d2 => r2d2(ui, a),
         Island::ScreenTime => screen(ui, a),
         Island::Wallpaper => {
             title(ui, &mut a, tr("Wallpaper"), "");
@@ -386,6 +388,76 @@ fn github(ui: &mut Ui, mut a: Rect) {
     let area = rect(a.x, a.y, a.w, 7.0 * cell);
     ui.spot(area, tr("Open profile"), 6.0, Act::Url(format!("https://github.com/{user}"))).glow = None;
 }
+const R2D2_ROW: f32 = 26.0;
+fn r2d2_height(st: &State) -> f32 {
+    let Some(r) = &st.r2d2 else { return 220.0 };
+    let block = |n: usize| if n == 0 { 0.0 } else { 30.0 + n as f32 * R2D2_ROW + 10.0 };
+    PAD * 2.0 + 30.0 + block(r.chauffage.len()) + block(r.telechargements.len().max(1)) + block(r.taches.len()) + 34.0
+}
+
+fn r2d2(ui: &mut Ui, mut a: Rect) {
+    let (st, c) = (ui.st, ui.c);
+    let base = st.cfg.feeds.r2d2.split("/api/").next().unwrap_or("").to_string();
+    let Some(r) = &st.r2d2 else {
+        title(ui, &mut a, "R2-D2", "");
+        let (t, s) = if st.cfg.feeds.r2d2.is_empty() { ("Pas d'adresse", "Ajoute feeds.r2d2 dans config.toml") } else { ("R2-D2 injoignable", "Tailscale est-il connecté ?") };
+        ui.empty(rect(a.x, a.y, a.w, a.h), g::GLOBE, t, s);
+        return;
+    };
+    let mode = if st.r2d2_missed { "ne répond plus".to_string() } else { r.mode.clone() };
+    title(ui, &mut a, "R2-D2", &mode);
+    let head = |ui: &mut Ui, a: &mut Rect, s: &str, right: String| {
+        let mut h = a.cut_top(22.0);
+        a.cut_top(8.0);
+        let w = ui.p.measure(&right, 12.0, 400) + 4.0;
+        ui.right(&right, h.cut_right(w), 12.0, 400, c.dim);
+        ui.text(s, h, 12.5, 600, c.dim);
+    };
+    if !r.chauffage.is_empty() {
+        head(ui, &mut a, "Chauffage", r.inside().map_or(String::new(), smooth_core::r2d2::degrees));
+        for room in &r.chauffage {
+            let mut q = a.cut_top(R2D2_ROW);
+            let now = room.actuel.map_or("–".to_string(), smooth_core::r2d2::degrees);
+            let aim = match (room.on, room.cible) {
+                (true, Some(t)) => format!("{now}  →  {}", smooth_core::r2d2::degrees(t)),
+                _ => format!("{now}  ·  arrêt"),
+            };
+            ui.right(&aim, q.cut_right(150.0), 13.0, 600, if room.on { c.text } else { c.faint });
+            ui.text(&room.nom, q, 13.0, 400, c.text);
+        }
+        a.cut_top(10.0);
+    }
+    let free = r.libre_go.map_or(String::new(), |g| format!("{} Go libres", g.round()));
+    head(ui, &mut a, "Téléchargements", free);
+    if r.telechargements.is_empty() {
+        let q = a.cut_top(R2D2_ROW);
+        ui.text(if r.media_ok { "Rien en cours" } else { "Médiathèque injoignable" }, q, 13.0, 400, c.faint);
+    }
+    for d in &r.telechargements {
+        let mut q = a.cut_top(R2D2_ROW);
+        let v = (d.pct / 100.0).clamp(0.0, 1.0);
+        ui.right(&percent(v), q.cut_right(48.0), 12.5, 600, c.text);
+        let b = q.cut_right(70.0).center(62.0, 6.0);
+        ui.p.fill(b, 3.0, c.track);
+        ui.p.fill(rect(b.x, b.y, (b.w * v).max(6.0), b.h), 3.0, c.accent);
+        ui.text(&d.titre, q, 13.0, 400, c.text);
+    }
+    a.cut_top(10.0);
+    if !r.taches.is_empty() {
+        head(ui, &mut a, "Tâches du jour", if r.late() > 0 { format!("{} en retard", r.late()) } else { String::new() });
+        for t in &r.taches {
+            let mut q = a.cut_top(R2D2_ROW);
+            let dot = q.cut_left(16.0);
+            ui.p.fill(dot.center(7.0, 7.0), 3.5, if t.retard { c.warn } else { c.faint });
+            ui.text(&t.titre, q, 13.0, 400, c.text);
+        }
+        a.cut_top(10.0);
+    }
+    if !base.is_empty() {
+        ui.button(a.cut_bottom(34.0), None, "Ouvrir le dashboard", Kind::Normal, Act::Url(base));
+    }
+}
+
 fn streak(st: &State, today: Date) -> u64 {
     let n = |d: Date| st.github.iter().find(|x| x.0 == d).map_or(0, |x| x.2);
     // Today does not break the streak until it is over.

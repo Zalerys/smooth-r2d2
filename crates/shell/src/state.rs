@@ -408,6 +408,9 @@ pub struct State {
     pub accounts: Vec<Plan>,
     pub found: crate::jobs::Found,
     pub github: Vec<(Date, u8, u32)>,
+    pub r2d2: Option<smooth_core::r2d2::Ile>,
+    /// The last ask of R2-D2 went unanswered.
+    pub r2d2_missed: bool,
     pub update: Update,
     pub wallpaper: Option<Rc<Bitmap>>,
     pub wallpapers: Vec<String>,
@@ -493,6 +496,8 @@ impl State {
             accounts: vec![],
             found: Default::default(),
             github: vec![],
+            r2d2: None,
+            r2d2_missed: false,
             update: Update::default(),
             wallpaper: None,
             wallpapers: vec![],

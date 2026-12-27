@@ -69,6 +69,7 @@ pub enum Tick {
     Weather,
     Calendars,
     Github,
+    R2d2,
     Limits,
     Agents,
     /// Is there a new version?
@@ -351,7 +352,7 @@ impl App {
         a.wallpaper();
         a.power();
         let now = Instant::now();
-        for t in [Tick::Minute, Tick::Weather, Tick::Calendars, Tick::Github, Tick::Limits, Tick::Agents, Tick::Look] {
+        for t in [Tick::Minute, Tick::Weather, Tick::Calendars, Tick::Github, Tick::R2d2, Tick::Limits, Tick::Agents, Tick::Look] {
             a.at(t, now);
         }
         a.arrived();
@@ -672,6 +673,12 @@ impl App {
                     self.after(Tick::Github, 60 * 60_000);
                 }
             }
+            Tick::R2d2 => {
+                if !self.st.cfg.feeds.r2d2.is_empty() {
+                    jobs::r2d2(&self.link, &self.st.cfg.feeds.r2d2);
+                    self.after(Tick::R2d2, 2 * 60_000);
+                }
+            }
             Tick::Limits => {
                 jobs::limits(&self.link, &self.st.cfg.ai);
                 self.after(Tick::Limits, if self.st.cfg.bar.order.contains(&Island::Ai) { 60_000 } else { 600_000 });
@@ -773,7 +780,7 @@ impl App {
             Ev::Resumed => {
                 self.after(Tick::Display, 800);
                 self.after(Tick::Minute, 0);
-                for t in [Tick::Weather, Tick::Calendars, Tick::Github] {
+                for t in [Tick::Weather, Tick::Calendars, Tick::Github, Tick::R2d2] {
                     self.later(t, 8000);
                 }
                 let _ = self.to.net.send(net::Cmd::Refresh);
@@ -1110,6 +1117,14 @@ impl App {
             Msg::Github(v) => {
                 st.github = v;
                 self.dirty |= topic::GITHUB;
+            }
+            Msg::R2d2(v) => {
+                // A missed answer keeps what was known, marked as old by its time.
+                st.r2d2_missed = v.is_none();
+                if v.is_some() {
+                    st.r2d2 = v;
+                }
+                self.dirty |= topic::R2D2;
             }
             Msg::Limits(accounts, found) => {
                 if st.found.codex_since != found.codex_since {
@@ -2165,6 +2180,10 @@ impl App {
         }
         if now.general.updates && !was.general.updates {
             self.look_for_update();
+        }
+        if was.feeds.r2d2 != now.feeds.r2d2 {
+            self.st.r2d2 = None;
+            self.later(Tick::R2d2, 0);
         }
         if was.feeds.github != now.feeds.github {
             self.st.github.clear();

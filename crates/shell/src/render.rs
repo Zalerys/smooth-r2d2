@@ -489,7 +489,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
 fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     let mut cfg = Config::default();
     cfg.general.name = "Ada".into();
-    cfg.bar.order = vec![Island::Wallpaper, Island::Github, Island::Cpu, Island::Memory, Island::Status, Island::Pill, Island::Apps, Island::Ai, Island::Disk, Island::ShowDesktop];
+    cfg.bar.order = vec![Island::Wallpaper, Island::Github, Island::Cpu, Island::Memory, Island::Status, Island::Pill, Island::Apps, Island::R2d2, Island::Ai, Island::Disk, Island::ShowDesktop];
     cfg.weather.town = Some(Town { name: "Kraków".into(), region: "Małopolskie, Polska".into(), lat: 50.0, lon: 20.0 });
     cfg.feeds.github = "ada".into();
     cfg.bar.hidden_apps = vec!["Hidden".into()];
@@ -666,6 +666,8 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         plan("codex", "Codex", "Codex", vec![win("", 81.0, 9000, 18000), win("", 61.0, 2 * 86400, 7 * 86400)], 4000),
     ];
     st.found = crate::jobs::Found { t3: Some(2), claude: true, ..Default::default() };
+    st.r2d2 = smooth_core::r2d2::Ile::parse(r#"{"at":0,"mode":"jour","chauffage":[{"nom":"Chambre","actuel":19.4,"cible":19,"on":true},{"nom":"Cuisine","actuel":18.6,"cible":18,"on":true},{"nom":"Salle de bain","actuel":17.1,"cible":null,"on":false}],"media_ok":true,"libre_go":257,"telechargements":[{"titre":"Dune (2021)","pct":63},{"titre":"The Bear · S02E01","pct":12}],"taches":[{"titre":"Rappeler le vendeur de la table","retard":true},{"titre":"Courses","retard":false}]}"#);
+    st.cfg.feeds.r2d2 = "https://r2d2.example/api/smooth/ile".into();
     st.github = (0..200).map(|i| (day.add(i - 199), [0, 2, 1, 3, 4, 0, 1][(i * i) as usize % 7], (i * i) as u32 % 7 * 2)).map(|(d, l, n)| (d, l, if l == 0 { 0 } else { n.max(1) })).collect();
     for d in 0..7 {
         for (i, a) in ids.iter().enumerate().take(5) {
