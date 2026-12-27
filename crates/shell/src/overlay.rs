@@ -242,10 +242,11 @@ impl Overlay {
         Ok(o)
     }
     fn shadow(st: &State) -> f32 {
+        // R2-D2 : ombre réduite de moitié (Gustave la trouvait trop marquée).
         if st.pal.dark {
-            1.0
+            0.5
         } else {
-            0.55
+            0.3
         }
     }
     /// Pixels of the window as units of the interface.
