@@ -32,7 +32,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
             Island::Github => (400.0, 260.0),
-            Island::R2d2 => (380.0, r2d2_height(st)),
+            Island::R2d2 => (if r2d2_links(st) { 740.0 } else { 380.0 }, r2d2_height(st).min(max)),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
             Island::Wallpaper => (440.0, 460.0f32.min(max)),
             Island::Apps => {
@@ -389,10 +389,44 @@ fn github(ui: &mut Ui, mut a: Rect) {
     ui.spot(area, tr("Open profile"), 6.0, Act::Url(format!("https://github.com/{user}"))).glow = None;
 }
 const R2D2_ROW: f32 = 26.0;
+fn r2d2_links(st: &State) -> bool {
+    st.r2d2.as_ref().is_some_and(|r| !r.sessions.is_empty() || !r.projets.is_empty())
+}
 fn r2d2_height(st: &State) -> f32 {
     let Some(r) = &st.r2d2 else { return 220.0 };
     let block = |n: usize| if n == 0 { 0.0 } else { 30.0 + n as f32 * R2D2_ROW + 10.0 };
-    PAD * 2.0 + 30.0 + block(r.chauffage.len()) + block(r.telechargements.len().max(1)) + block(r.taches.len()) + 34.0
+    let home = block(r.chauffage.len()) + block(r.telechargements.len().max(1)) + block(r.taches.len());
+    let links = block(r.sessions.len()) + block(r.projets.len());
+    PAD * 2.0 + 30.0 + home.max(links) + 34.0
+}
+
+/// A list of dashboard pages; a click opens one in the browser.
+fn r2d2_list(ui: &mut Ui, a: &mut Rect, name: &str, base: &str, items: &[smooth_core::r2d2::Lien]) {
+    if items.is_empty() {
+        return;
+    }
+    let c = ui.c;
+    let mut h = a.cut_top(22.0);
+    a.cut_top(8.0);
+    let busy = items.iter().filter(|l| l.actif).count();
+    if busy > 0 {
+        let s = format!("{busy} en cours");
+        let w = ui.p.measure(&s, 12.0, 400) + 4.0;
+        ui.right(&s, h.cut_right(w), 12.0, 400, c.dim);
+    }
+    ui.text(name, h, 12.5, 600, c.dim);
+    for l in items {
+        let row = a.cut_top(R2D2_ROW);
+        let mut q = row;
+        let dot = q.cut_left(16.0);
+        ui.p.fill(dot.center(7.0, 7.0), 3.5, if l.actif { c.accent } else { c.faint });
+        q.cut_right(6.0);
+        ui.text(&l.titre, q, 13.0, 400, c.text);
+        if !base.is_empty() {
+            ui.spot(row, &l.titre, 8.0, Act::Url(format!("{base}{}", l.lien)));
+        }
+    }
+    a.cut_top(10.0);
 }
 
 fn r2d2(ui: &mut Ui, mut a: Rect) {
@@ -406,6 +440,13 @@ fn r2d2(ui: &mut Ui, mut a: Rect) {
     };
     let mode = if st.r2d2_missed { "ne répond plus".to_string() } else { r.mode.clone() };
     title(ui, &mut a, "R2-D2", &mode);
+    let foot = a.cut_bottom(34.0);
+    if !r.sessions.is_empty() || !r.projets.is_empty() {
+        let mut side = a.cut_right((a.w - 24.0) / 2.0);
+        a.cut_right(24.0);
+        r2d2_list(ui, &mut side, "Sessions", &base, &r.sessions);
+        r2d2_list(ui, &mut side, "Projets", &base, &r.projets);
+    }
     let head = |ui: &mut Ui, a: &mut Rect, s: &str, right: String| {
         let mut h = a.cut_top(22.0);
         a.cut_top(8.0);
@@ -454,7 +495,7 @@ fn r2d2(ui: &mut Ui, mut a: Rect) {
         a.cut_top(10.0);
     }
     if !base.is_empty() {
-        ui.button(a.cut_bottom(34.0), None, "Ouvrir le dashboard", Kind::Normal, Act::Url(base));
+        ui.button(foot, None, "Ouvrir le dashboard", Kind::Normal, Act::Url(base));
     }
 }
 

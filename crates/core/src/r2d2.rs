@@ -24,6 +24,16 @@ pub struct Task {
     pub retard: bool,
 }
 
+/// A page of the dashboard: a conversation or a project. `lien` is relative to the dashboard (`/#dev/clips`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Lien {
+    pub titre: String,
+    pub lien: String,
+    /// Running, or waiting for an answer.
+    pub actif: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ile {
@@ -36,6 +46,8 @@ pub struct Ile {
     pub libre_go: Option<f32>,
     pub telechargements: Vec<Download>,
     pub taches: Vec<Task>,
+    pub sessions: Vec<Lien>,
+    pub projets: Vec<Lien>,
 }
 
 impl Ile {
@@ -73,6 +85,16 @@ mod tests {
         assert_eq!(i.telechargements[0].pct, 42.5);
         assert_eq!(i.late(), 1);
         assert_eq!(i.libre_go, Some(257.0));
+        assert!(i.sessions.is_empty());
+    }
+
+    #[test]
+    fn reads_the_links() {
+        let j = r#"{"sessions":[{"titre":"Clips","lien":"/#chat","actif":true}],"projets":[{"titre":"Radar","lien":"/#dev/radar","actif":false}]}"#;
+        let i = Ile::parse(j).unwrap();
+        assert_eq!(i.sessions[0].lien, "/#chat");
+        assert!(i.sessions[0].actif);
+        assert_eq!(i.projets[0].titre, "Radar");
     }
 
     #[test]
