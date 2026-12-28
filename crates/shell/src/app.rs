@@ -1129,6 +1129,7 @@ impl App {
                 st.events = v;
                 self.dirty |= topic::AGENDA;
             }
+            Msg::R2d2Sent(_) => {}
             Msg::Github(v) => {
                 st.github = v;
                 self.dirty |= topic::GITHUB;
