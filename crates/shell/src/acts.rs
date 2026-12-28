@@ -47,6 +47,7 @@ impl App {
             None => (0, 0),
         };
         let line = format!("toggle {x} {y} {tab}");
+        wins::let_forward();
         util::thread("panneau", move || {
             use std::io::Write;
             let addr = std::net::SocketAddr::from(([127, 0, 0, 1], 47811));

@@ -109,14 +109,32 @@ mod os {
             );
         }
     }
-    /// Une autre fenêtre est passée devant le panneau.
-    pub fn lost(hwnd: isize) -> bool {
+    /// Le panneau a le premier plan (lui ou une de ses fenêtres).
+    pub fn front(hwnd: isize) -> Option<bool> {
         unsafe {
             let fg = GetForegroundWindow();
             if fg.0.is_null() {
-                return false;
+                return None;
             }
-            GetAncestor(fg, GA_ROOTOWNER).0 as isize != hwnd && fg.0 as isize != hwnd
+            Some(GetAncestor(fg, GA_ROOTOWNER).0 as isize == hwnd || fg.0 as isize == hwnd)
+        }
+    }
+    /// Passe devant : Windows refuse souvent le premier plan à un processus en arrière-plan,
+    /// on s'attache un instant au fil de la fenêtre de devant pour qu'il l'accepte.
+    pub fn raise(hwnd: isize) {
+        use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+        use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, GetWindowThreadProcessId, SetForegroundWindow};
+        unsafe {
+            let me = HWND(hwnd as *mut _);
+            let fg = GetForegroundWindow();
+            let other = GetWindowThreadProcessId(fg, None);
+            let mine = GetCurrentThreadId();
+            let tied = other != 0 && other != mine && AttachThreadInput(mine, other, true).as_bool();
+            let _ = BringWindowToTop(me);
+            let _ = SetForegroundWindow(me);
+            if tied {
+                let _ = AttachThreadInput(mine, other, false);
+            }
         }
     }
 }
@@ -124,9 +142,10 @@ mod os {
 #[cfg(not(windows))]
 mod os {
     pub fn round(_: isize) {}
-    pub fn lost(_: isize) -> bool {
-        false
+    pub fn front(_: isize) -> Option<bool> {
+        None
     }
+    pub fn raise(_: isize) {}
 }
 
 #[cfg(windows)]
@@ -208,6 +227,7 @@ fn main() {
     let mut tab = tab0;
     let mut pinned = false;
     let mut shown_at = Instant::now();
+    let mut armed = false;
     let mut hidden_at: Option<Instant> = None;
     if let Some(c) = parse(&first) {
         let _ = proxy.send_event(c);
@@ -224,8 +244,12 @@ fn main() {
 
         match event {
             Event::NewEvents(StartCause::ResumeTimeReached { .. }) => {
-                if visible && !pinned && shown_at.elapsed() > Duration::from_millis(600) && os::lost(hwnd) {
-                    hide(&window, &mut hidden_at);
+                match os::front(hwnd) {
+                    Some(true) => armed = true,
+                    Some(false) if visible && armed && !pinned && shown_at.elapsed() > Duration::from_millis(400) => {
+                        hide(&window, &mut hidden_at);
+                    }
+                    _ => {}
                 }
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => hide(&window, &mut hidden_at),
@@ -267,6 +291,8 @@ fn main() {
                     }
                     window.set_visible(true);
                     window.set_focus();
+                    os::raise(hwnd);
+                    armed = false;
                     let _ = webview.focus();
                     let _ = webview.evaluate_script("window.dispatchEvent(new Event('r2d2-panneau'))");
                     shown_at = Instant::now();
