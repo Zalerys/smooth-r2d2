@@ -32,43 +32,37 @@ impl App {
             self.say(tr("Show desktop"), tr("That did not work"));
         }
     }
-    /// The R2-D2 console, as an app window of the browser: shown, brought forward or put away.
-    pub fn console(&mut self) {
+    /// The R2-D2 panel (crates/panneau): the dashboard in a WebView2 window above the island.
+    /// It stays alive hidden; the first click starts it next to smooth.exe.
+    pub fn panneau(&mut self, tab: &str, at: &At) {
         self.close(false);
-        let mine = |t: &str| t == "R2-D2" || t.starts_with("(!) R2-D2");
-        if let Some(w) = self.st.wins.iter().find(|w| mine(&w.title) && wins::exists(w.hwnd)) {
-            if wins::foreground() == w.hwnd && !w.minimized {
-                wins::minimize(w.hwnd);
-            } else {
-                wins::activate(w.hwnd);
-            }
-            return;
-        }
         let feed = &self.st.cfg.feeds.r2d2;
         let base = feed.find("/api/").map_or(feed.as_str(), |n| &feed[..n]).trim_end_matches('/').to_string();
         if base.is_empty() {
             self.say("R2-D2", tr("That did not work"));
             return;
         }
-        let url = format!("{base}/#chat");
-        util::thread("console", move || {
-            let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
-            let browsers = [
-                r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe".to_string(),
-                format!(r"{local}\BraveSoftware\Brave-Browser\Application\brave.exe"),
-                r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe".to_string(),
-                r"C:\Program Files\Microsoft\Edge\Application\msedge.exe".to_string(),
-            ];
-            match browsers.iter().find(|b| std::path::Path::new(b.as_str()).is_file()) {
-                Some(b) => {
-                    util::run(b, &format!("--app={url} --window-size=480,820"), false);
-                }
-                None => {
-                    util::open(&url);
-                }
+        let (x, y) = match self.screen(at.monitor) {
+            Some(s) => (s.m.x + ((at.from.x + at.from.w / 2.0) * s.scale).round() as i32, s.m.y + (at.from.y * s.scale).round() as i32),
+            None => (0, 0),
+        };
+        let line = format!("toggle {x} {y} {tab}");
+        util::thread("panneau", move || {
+            use std::io::Write;
+            let addr = std::net::SocketAddr::from(([127, 0, 0, 1], 47811));
+            if let Ok(mut s) = std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(250)) {
+                let _ = s.write_all(format!("{line}\n").as_bytes());
+                return;
+            }
+            let exe = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("r2d2-panneau.exe")));
+            if let Some(exe) = exe.filter(|e| e.is_file()) {
+                let mut args = vec![base];
+                args.extend(line.split(' ').map(String::from));
+                let _ = std::process::Command::new(exe).args(args).spawn();
+            } else {
+                util::open(&format!("{base}/#chat"));
             }
         });
-        self.after(Tick::Windows, 1500);
     }
     pub fn act(&mut self, a: Act, at: At) {
         // A menu is gone once something was chosen from it.
@@ -167,7 +161,7 @@ impl App {
                 wins::activate(h);
             }
             Act::ShowDesktop => self.show_desktop(),
-            Act::Console => self.console(),
+            Act::Panneau(tab) => self.panneau(tab, &at),
             Act::CloseWindow(h) => {
                 wins::close(h);
                 self.st.wins.retain(|x| x.hwnd != h);

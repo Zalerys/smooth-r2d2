@@ -172,8 +172,8 @@ pub enum Act {
     EndProcess(u32),
     Window(isize),
     ShowDesktop,
-    /// Bring up the R2-D2 console, or put it away.
-    Console,
+    /// Bring up the R2-D2 panel on a page of the dashboard, or put it away.
+    Panneau(&'static str),
     CloseWindow(isize),
     Media(os::media::Cmd),
     Timer(i64),

@@ -11,6 +11,6 @@ if not exist C:\r2d2-smooth\src\.git (
 )
 cd /d C:\r2d2-smooth\src
 git log --oneline -1 >> %LOG% 2>&1
-cargo build --release -p smooth-shell >> %LOG% 2>&1
+cargo build --release -p smooth-shell -p r2d2-panneau >> %LOG% 2>&1
 echo build: %ERRORLEVEL% >> %LOG%
 echo %TIME% FINI >> %LOG%

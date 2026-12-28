@@ -676,7 +676,8 @@ impl App {
             Tick::R2d2 => {
                 if !self.st.cfg.feeds.r2d2.is_empty() {
                     jobs::r2d2(&self.link, &self.st.cfg.feeds.r2d2);
-                    self.after(Tick::R2d2, 2 * 60_000);
+                    let busy = self.st.r2d2.as_ref().is_some_and(|r| r.accord || !r.travail.is_empty());
+                    self.after(Tick::R2d2, if busy { 5_000 } else { 20_000 });
                 }
             }
             Tick::Limits => {
@@ -1121,10 +1122,15 @@ impl App {
             Msg::R2d2(v) => {
                 // A missed answer keeps what was known, marked as old by its time.
                 st.r2d2_missed = v.is_none();
+                let asked = st.r2d2.as_ref().is_some_and(|r| r.accord);
                 if v.is_some() {
                     st.r2d2 = v;
                 }
+                let asks = st.r2d2.as_ref().is_some_and(|r| r.accord);
                 self.dirty |= topic::R2D2;
+                if asks != asked {
+                    self.aside();
+                }
             }
             Msg::Limits(accounts, found) => {
                 if st.found.codex_since != found.codex_since {
@@ -1520,7 +1526,8 @@ impl App {
             let full = self.covered.contains(&id) || self.game && self.covered.is_empty();
             self.screens[n].keep_off(&self.st, full);
             let s = &self.screens[n];
-            let away = full || self.st.cfg.bar.hide == Hide::Always || self.reached.contains(&id);
+            let asks = self.st.r2d2.as_ref().is_some_and(|r| r.accord) && !self.st.r2d2_missed;
+            let away = full || self.st.cfg.bar.hide == Hide::Always && !asks || self.reached.contains(&id);
             // It does not leave from under the pointer, except for something that is full screen.
             if away && !full && s.side == Side::Here && self.revealed.is_none() && self.near(s) {
                 self.revealed = Some(id);

@@ -111,6 +111,11 @@ fn detail(st: &State, i: Island) -> String {
 fn r2d2_words(st: &State) -> String {
     let Some(r) = &st.r2d2 else { return "R2-D2 injoignable".into() };
     let mut all = vec![if st.r2d2_missed { "R2-D2 ne répond plus".to_string() } else { "R2-D2 en ligne".to_string() }];
+    if r.accord {
+        all.push("attend ton accord".into());
+    } else if !r.travail.is_empty() {
+        all.push(format!("travaille : {}", r.travail));
+    }
     if let Some(t) = r.inside() {
         all.push(format!("{} à la maison", smooth_core::r2d2::degrees(t)));
     }
@@ -154,11 +159,11 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Network => w("Network"),
         Island::Ai => w("AI limits"),
         Island::Github => w("GitHub"),
-        Island::R2d2 => Some(("R2-D2".into(), Act::Toggle(What::Widget(i)))),
+        Island::R2d2 => Some(("R2-D2".into(), Act::Panneau("accueil"))),
         Island::ScreenTime => w("Screen time"),
         Island::Wallpaper => w("Wallpaper"),
         Island::ShowDesktop => Some((super::settings::island_name(i).into(), Act::ShowDesktop)),
-        Island::Console => Some((super::settings::island_name(i).into(), Act::Console)),
+        Island::Console => Some((super::settings::island_name(i).into(), Act::Panneau("chat"))),
         Island::Status | Island::Apps | Island::Tray => None,
     }
 }
@@ -429,9 +434,19 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::R2d2 => {
             let r = st.r2d2.as_ref();
             let up = r.is_some() && !st.r2d2_missed;
-            f.add(10.0, |ui, r| ui.p.fill(r.center(8.0, 8.0), 4.0, if up { c.good } else { c.bad }));
+            let accord = up && r.is_some_and(|r| r.accord);
+            let busy = up && r.is_some_and(|r| !r.travail.is_empty());
+            let dot = if accord { c.warn } else if busy { c.accent } else if up { c.good } else { c.bad };
+            f.add(10.0, |ui, r| ui.p.fill(r.center(8.0, 8.0), 4.0, dot));
             f.gap(7.0);
             f.text("R2", 13.0, 600, c.text);
+            if accord {
+                f.gap(9.0);
+                f.text("attend ton accord", 13.0, 600, c.warn);
+            } else if busy {
+                f.gap(9.0);
+                f.text("travaille", 13.0, 400, c.accent);
+            }
             if let Some(t) = r.and_then(|r| r.inside()) {
                 f.gap(9.0);
                 f.icon(g::HOME, 13.0, c.dim);

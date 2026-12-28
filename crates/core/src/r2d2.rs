@@ -48,6 +48,10 @@ pub struct Ile {
     pub taches: Vec<Task>,
     pub sessions: Vec<Lien>,
     pub projets: Vec<Lien>,
+    /// What R2-D2 is doing right now, in a few words; empty when idle.
+    pub travail: String,
+    /// R2-D2 waits for Gustave to allow a command.
+    pub accord: bool,
 }
 
 impl Ile {

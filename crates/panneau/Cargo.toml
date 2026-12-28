@@ -1,0 +1,18 @@
+[package]
+name = "r2d2-panneau"
+description = "Le panneau R2-D2 de la barre : le dashboard dans une fenêtre WebView2 ancrée au-dessus de l'île."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "r2d2-panneau"
+path = "src/main.rs"
+
+[dependencies]
+tao = "0.38"
+wry = "0.58"
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true }
