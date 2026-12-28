@@ -573,10 +573,26 @@ impl App {
                 let page = if f == Field::Agenda { self.st.day } else { today };
                 let Some(e) = quickadd::parse(&text, today, page) else { return };
                 let day = e.day;
+                let r2d2 = self.st.cfg.feeds.r2d2.clone();
                 match (f, e.minutes) {
                     (Field::Todo, None) => {
+                        // Also in R2-D2's tasks, where the phone and the dashboard see it.
+                        if !r2d2.is_empty() {
+                            let json = serde_json::json!({ "title": e.title, "due": day.key() }).to_string();
+                            jobs::r2d2_add(&self.link, &r2d2, "/api/tasks", json, None);
+                        }
                         self.st.todos.push(Todo { text: e.title, done: false, day });
                         self.todos_changed();
+                    }
+                    (_, m) if !r2d2.is_empty() => {
+                        // Into R2-D2's agenda; the calendar is read again as soon as it is there.
+                        let start = m.map_or("00:00".to_string(), |m| format!("{:02}:{:02}", m / 60, m % 60));
+                        let json = serde_json::json!({ "title": e.title, "date": day.key(), "start": start, "allDay": m.is_none() }).to_string();
+                        let own = OwnEvent { title: e.title, start: day.at(m.unwrap_or(0)) };
+                        jobs::r2d2_add(&self.link, &r2d2, "/api/events", json, Some(own));
+                        if f == Field::Todo {
+                            self.st.day = day;
+                        }
                     }
                     (_, m) => {
                         self.st.own.push(OwnEvent { title: e.title, start: day.at(m.unwrap_or(0)) });

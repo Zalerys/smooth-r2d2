@@ -54,6 +54,8 @@ pub enum Msg {
     Weather(Option<Weather>),
     Towns(Vec<Town>),
     Events(Vec<Event>),
+    /// An event typed in the bar went to R2-D2's agenda; `None` = it did, `Some` = it could not, keep it here.
+    R2d2Sent(Option<smooth_core::store::OwnEvent>),
     Github(Vec<(Date, u8, u32)>),
     R2d2(Option<smooth_core::r2d2::Ile>),
     Limits(Vec<Plan>, Found),
@@ -331,6 +333,18 @@ pub fn towns(link: &Link, name: &str) {
     let url = format!("https://geocoding-api.open-meteo.com/v1/search?count=6&language={lang}&name={}", smooth_core::search::encode(name));
     let link = link.clone();
     thread("towns", move || link.send(Msg::Towns(os::web::get(&url).map(|j| feeds::towns(&j)).unwrap_or_default())));
+}
+/// Sends what was typed in the bar to the R2-D2 dashboard (`ile` is its `/api/smooth/ile` address).
+/// `event` comes back when it could not be sent, so that it stays in the bar.
+pub fn r2d2_add(link: &Link, ile: &str, route: &'static str, json: String, event: Option<smooth_core::store::OwnEvent>) {
+    let url = ile.replace("/api/smooth/ile", route);
+    let link = link.clone();
+    thread("r2d2-add", move || {
+        let ok = os::web::post_json(&url, &json, "X-R2D2: 1\r\n").is_ok();
+        if event.is_some() || ok {
+            link.send(Msg::R2d2Sent(if ok { None } else { event }));
+        }
+    });
 }
 /// Calendars from last year to next year; a calendar that cannot be fetched keeps its last copy.
 pub fn calendars(link: &Link, urls: Vec<String>) {

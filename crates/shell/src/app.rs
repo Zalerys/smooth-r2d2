@@ -664,7 +664,9 @@ impl App {
                 let urls = self.st.cfg.feeds.calendars.clone();
                 if !urls.is_empty() {
                     jobs::calendars(&self.link, urls);
-                    self.after(Tick::Calendars, 30 * 60_000);
+                    // R2-D2's agenda changes from the phone and the dashboard: read it often.
+                    let r2d2 = self.st.cfg.feeds.calendars.iter().any(|u| u.contains("/api/smooth/agenda.ics"));
+                    self.after(Tick::Calendars, if r2d2 { 2 * 60_000 } else { 30 * 60_000 });
                 }
             }
             Tick::Github => {
@@ -923,6 +925,18 @@ impl App {
     }
 
     pub fn message(&mut self, m: Msg) {
+        if let Msg::R2d2Sent(kept) = m {
+            match kept {
+                Some(e) => {
+                    self.st.own.push(e);
+                    self.unsaved.own = true;
+                    self.after(Tick::Save, 500);
+                    self.dirty |= topic::AGENDA;
+                }
+                None => self.later(Tick::Calendars, 0),
+            }
+            return;
+        }
         let st = &mut self.st;
         match m {
             Msg::Key(k) => self.key(k),
