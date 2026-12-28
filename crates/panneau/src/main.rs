@@ -158,6 +158,24 @@ fn hwnd_of(_: &tao::window::Window) -> isize {
     0
 }
 
+/// Caché, la page ne doit plus rien dessiner : sans ça WebView2 continue de rendre le dashboard
+/// (environ 70 % d'un cœur mesurés sur la tour). On la rend invisible et on baisse sa mémoire.
+fn sleep(webview: &wry::WebView, asleep: bool) {
+    #[cfg(windows)]
+    {
+        use wry::{MemoryUsageLevel, WebViewExtWindows};
+        if asleep {
+            let _ = webview.set_visible(false);
+            let _ = webview.set_memory_usage_level(MemoryUsageLevel::Low);
+        } else {
+            let _ = webview.set_memory_usage_level(MemoryUsageLevel::Normal);
+            let _ = webview.set_visible(true);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (webview, asleep);
+}
+
 fn data_dir() -> std::path::PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
     base.join("Smooth").join("panneau")
@@ -224,6 +242,7 @@ fn main() {
         .build(&window)
         .expect("WebView2 du panneau");
 
+    sleep(&webview, true);
     let mut tab = tab0;
     let mut pinned = false;
     let mut shown_at = Instant::now();
@@ -238,7 +257,10 @@ fn main() {
         *flow = if visible { ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(200)) } else { ControlFlow::Wait };
 
         let hide = |window: &tao::window::Window, hidden_at: &mut Option<Instant>| {
-            window.set_visible(false);
+            if window.is_visible() {
+                window.set_visible(false);
+                sleep(&webview, true);
+            }
             *hidden_at = Some(Instant::now());
         };
 
@@ -289,6 +311,7 @@ fn main() {
                         let _ = webview.evaluate_script(&format!("location.hash = '#{want}'"));
                         tab = want;
                     }
+                    sleep(&webview, false);
                     window.set_visible(true);
                     window.set_focus();
                     os::raise(hwnd);
