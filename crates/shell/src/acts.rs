@@ -32,6 +32,44 @@ impl App {
             self.say(tr("Show desktop"), tr("That did not work"));
         }
     }
+    /// The R2-D2 console, as an app window of the browser: shown, brought forward or put away.
+    pub fn console(&mut self) {
+        self.close(false);
+        let mine = |t: &str| t == "R2-D2" || t.starts_with("(!) R2-D2");
+        if let Some(w) = self.st.wins.iter().find(|w| mine(&w.title) && wins::exists(w.hwnd)) {
+            if wins::foreground() == w.hwnd && !w.minimized {
+                wins::minimize(w.hwnd);
+            } else {
+                wins::activate(w.hwnd);
+            }
+            return;
+        }
+        let feed = &self.st.cfg.feeds.r2d2;
+        let base = feed.find("/api/").map_or(feed.as_str(), |n| &feed[..n]).trim_end_matches('/').to_string();
+        if base.is_empty() {
+            self.say("R2-D2", tr("That did not work"));
+            return;
+        }
+        let url = format!("{base}/#chat");
+        util::thread("console", move || {
+            let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
+            let browsers = [
+                r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe".to_string(),
+                format!(r"{local}\BraveSoftware\Brave-Browser\Application\brave.exe"),
+                r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe".to_string(),
+                r"C:\Program Files\Microsoft\Edge\Application\msedge.exe".to_string(),
+            ];
+            match browsers.iter().find(|b| std::path::Path::new(b.as_str()).is_file()) {
+                Some(b) => {
+                    util::run(b, &format!("--app={url} --window-size=480,820"), false);
+                }
+                None => {
+                    util::open(&url);
+                }
+            }
+        });
+        self.after(Tick::Windows, 1500);
+    }
     pub fn act(&mut self, a: Act, at: At) {
         // A menu is gone once something was chosen from it.
         if at.slot == Slot::Menu {
@@ -129,6 +167,7 @@ impl App {
                 wins::activate(h);
             }
             Act::ShowDesktop => self.show_desktop(),
+            Act::Console => self.console(),
             Act::CloseWindow(h) => {
                 wins::close(h);
                 self.st.wins.retain(|x| x.hwnd != h);

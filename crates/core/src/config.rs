@@ -106,6 +106,8 @@ pub enum Island {
     Tray,
     ShowDesktop,
     R2d2,
+    /// Opens the R2-D2 console in its own small window.
+    Console,
 }
 
 impl Island {
@@ -124,6 +126,7 @@ impl Island {
         Island::Tray,
         Island::ShowDesktop,
         Island::R2d2,
+        Island::Console,
     ];
     /// The pill and the apps are the bar itself; the rest can be switched off.
     pub fn fixed(self) -> bool {
