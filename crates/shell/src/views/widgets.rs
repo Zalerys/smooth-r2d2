@@ -386,7 +386,6 @@ fn github(ui: &mut Ui, mut a: Rect) {
     let area = rect(a.x, a.y, a.w, 7.0 * cell);
     ui.spot(area, tr("Open profile"), 6.0, Act::Url(format!("https://github.com/{user}"))).glow = None;
 }
-const R2D2_ROW: f32 = 26.0;
 fn streak(st: &State, today: Date) -> u64 {
     let n = |d: Date| st.github.iter().find(|x| x.0 == d).map_or(0, |x| x.2);
     // Today does not break the streak until it is over.
