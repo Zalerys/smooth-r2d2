@@ -308,13 +308,25 @@ impl<'a, 'p> Ui<'a, 'p> {
         let on = self.st.field == Some(f);
         self.p.fill(r, (r.h / 2.0).min(14.0), if on { self.c.raised } else { self.c.well });
         let mut a = r.inset(14.0, 0.0);
-        if let Some(gl) = glyph {
-            self.p.icon(gl, a.cut_left(18.0), 15.0, self.c.dim);
+        let icon = glyph.map(|gl| {
+            let at = a.cut_left(18.0);
             a.cut_left(8.0);
-        }
+            (gl, at)
+        });
         let s = self.spot(r, placeholder, 14.0, Act::Field(f));
         s.role = Role::Field;
         s.glow = None;
+        if let Some((gl, at)) = icon {
+            if gl == g::ADD {
+                // The + adds what is typed; with nothing typed yet it opens the field.
+                let typed = self.st.drafts.get(&f).is_some_and(|t| !t.text.trim().is_empty());
+                let act = if typed { Act::Submit(f) } else { Act::Field(f) };
+                let hit = rect(at.x - 6.0, r.y, at.w + 12.0, r.h);
+                self.icon_button(hit.center(26.0, 26.0), gl, placeholder, act);
+            } else {
+                self.p.icon(gl, at, 15.0, self.c.dim);
+            }
+        }
         self.edit(a, f, placeholder, size);
     }
     /// The text of a field, its selection, inline IME composition and caret.
