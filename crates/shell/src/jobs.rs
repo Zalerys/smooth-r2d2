@@ -346,6 +346,20 @@ pub fn r2d2_add(link: &Link, ile: &str, route: &'static str, json: String, event
         }
     });
 }
+/// The Agenda field with R2-D2: the typed line is understood by R2-D2 (`/api/smooth/ajout`, a small
+/// model), which files it as an event, a stretch of days or a task. When that fails, what the bar
+/// read itself (`own_route`, `own_json`) is sent instead, and `event` stays in the bar if even that fails.
+pub fn r2d2_understand(link: &Link, ile: &str, text: &str, page: String, own: Option<(&'static str, String)>, event: Option<smooth_core::store::OwnEvent>) {
+    let url = ile.replace("/api/smooth/ile", "/api/smooth/ajout");
+    let json = serde_json::json!({ "text": text, "page": page }).to_string();
+    let base = ile.to_string();
+    let link = link.clone();
+    thread("r2d2-understand", move || {
+        let ok = os::web::post_json(&url, &json, "X-R2D2: 1\r\n").is_ok()
+            || own.is_some_and(|(route, j)| os::web::post_json(&base.replace("/api/smooth/ile", route), &j, "X-R2D2: 1\r\n").is_ok());
+        link.send(Msg::R2d2Sent(if ok { None } else { event }));
+    });
+}
 /// Calendars from last year to next year; a calendar that cannot be fetched keeps its last copy.
 pub fn calendars(link: &Link, urls: Vec<String>) {
     let link = link.clone();

@@ -571,9 +571,25 @@ impl App {
                 let today = self.st.today();
                 // On another day's page a day has to be named only to mean a different one.
                 let page = if f == Field::Agenda { self.st.day } else { today };
+                let r2d2 = self.st.cfg.feeds.r2d2.clone();
+                if f == Field::Agenda && !r2d2.is_empty() && !text.is_empty() {
+                    // R2-D2 understands the line (a model); the bar's own reading is the fallback.
+                    let (own, event) = match quickadd::parse(&text, today, page) {
+                        Some(e) => {
+                            let json = match (e.last, e.minutes) {
+                                (Some(to), None) => serde_json::json!({ "title": e.title, "multiDay": true, "from": e.day.key(), "to": to.key(), "cat": "vacances" }),
+                                (_, m) => serde_json::json!({ "title": e.title, "date": e.day.key(), "start": m.map_or("00:00".to_string(), |m| format!("{:02}:{:02}", m / 60, m % 60)), "allDay": m.is_none() }),
+                            };
+                            (Some(("/api/events", json.to_string())), Some(OwnEvent { start: e.day.at(e.minutes.unwrap_or(0)), title: e.title }))
+                        }
+                        None => (None, None),
+                    };
+                    jobs::r2d2_understand(&self.link, &r2d2, &text, page.key(), own, event);
+                    clear(self);
+                    return;
+                }
                 let Some(e) = quickadd::parse(&text, today, page) else { return };
                 let day = e.day;
-                let r2d2 = self.st.cfg.feeds.r2d2.clone();
                 match (f, e.minutes) {
                     (_, None) if e.last.is_some() => {
                         let to = e.last.unwrap_or(day);
