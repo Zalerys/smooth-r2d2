@@ -575,6 +575,23 @@ impl App {
                 let day = e.day;
                 let r2d2 = self.st.cfg.feeds.r2d2.clone();
                 match (f, e.minutes) {
+                    (_, None) if e.last.is_some() => {
+                        let to = e.last.unwrap_or(day);
+                        if !r2d2.is_empty() {
+                            // A stretch of days is a range in R2-D2's agenda (holidays by default).
+                            let json = serde_json::json!({ "title": e.title, "multiDay": true, "from": day.key(), "to": to.key(), "cat": "vacances" }).to_string();
+                            let own = OwnEvent { title: e.title, start: day.at(0) };
+                            jobs::r2d2_add(&self.link, &r2d2, "/api/events", json, Some(own));
+                        } else {
+                            let mut d = day;
+                            while d <= to {
+                                self.st.own.push(OwnEvent { title: e.title.clone(), start: d.at(0) });
+                                d = d.add(1);
+                            }
+                            self.events_changed();
+                        }
+                        self.st.day = day;
+                    }
                     (Field::Todo, None) => {
                         // Also in R2-D2's tasks, where the phone and the dashboard see it.
                         if !r2d2.is_empty() {

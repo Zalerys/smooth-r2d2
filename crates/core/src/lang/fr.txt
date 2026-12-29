@@ -13,6 +13,8 @@
 @add_days = lundi, lun | mardi, mar | mercredi, mer | jeudi, jeu | vendredi, ven | samedi, sam | dimanche, dim
 @add_short = lun, mar, mer, jeu, ven, sam, dim
 @add_joiners = à, a, le, ce
+@add_from = de, du, depuis
+@add_until = à, a, au, jusqu'à, jusqu’à, jusqu'au, jusqu’au
 @add_at = à, a
 @add_clock = h, heures, heure
 @add_hours = h, heure, heures

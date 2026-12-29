@@ -9,6 +9,8 @@ pub struct Entry {
     pub day: Date,
     /// Minutes after midnight. `None` means a thing to do, not an appointment.
     pub minutes: Option<i64>,
+    /// The last day, when it lasts several: "from Thursday to Sunday".
+    pub last: Option<Date>,
 }
 
 type Say<'a> = &'a [&'static Words];
@@ -198,6 +200,7 @@ fn read(say: Say, text: &str, today: Date, page: Date) -> Option<Entry> {
     let toks: Vec<&str> = text.split_whitespace().collect();
     let low: Vec<String> = toks.iter().map(|t| t.trim_matches([',', ';']).to_lowercase()).collect();
     let mut day = None;
+    let mut last = None;
     let mut minutes = None;
     // The places of the words that make the title.
     let mut words: Vec<usize> = Vec::new();
@@ -235,6 +238,16 @@ fn read(say: Say, text: &str, today: Date, page: Date) -> Option<Entry> {
                 }
                 drop_joiner(&mut words);
                 i += n;
+                // "to Sunday": the stretch ends that day, the first one after or on the first.
+                if let Some(k) = phrase(say, |w| &w.until, &low, i) {
+                    if let Some((e, m)) = day_at(say, &low, i + k, today).filter(|(e, _)| *e != d) {
+                        let e = if e < d { e.add(((d.days() - e.days()) / 7 + 1) * 7) } else { e };
+                        last = Some(e);
+                        i += k + m;
+                        let n = ends_with(say, |w| &w.from, &words.iter().map(|i| low[*i].clone()).collect::<Vec<_>>());
+                        words.truncate(words.len() - n);
+                    }
+                }
                 continue;
             }
         }
@@ -242,7 +255,7 @@ fn read(say: Say, text: &str, today: Date, page: Date) -> Option<Entry> {
         i += 1;
     }
     let title = words.iter().map(|i| toks[*i]).collect::<Vec<_>>().join(" ").trim_matches([',', ' ']).to_string();
-    (!title.is_empty()).then_some(Entry { title, day: day.unwrap_or(page), minutes })
+    (!title.is_empty()).then_some(Entry { title, day: day.unwrap_or(page), minutes, last })
 }
 
 /// The wide letters and signs of a Chinese or Japanese keyboard as ordinary ones.
@@ -451,6 +464,17 @@ mod tests {
             (got != (*title, *ahead, *time)).then(|| format!("{code}: {text} -> {got:?}"))
         });
         assert_eq!(wrong.collect::<Vec<_>>(), Vec::<String>::new());
+    }
+    #[test]
+    fn stretches_of_days() {
+        let t = Date::new(2026, 12, 29); // Tuesday
+        let fr = say(&["en", "fr"]);
+        let p = |s: &str| read(&fr, s, t, t).map(|e| (e.title, e.day, e.last, e.minutes)).unwrap();
+        assert_eq!(p("couture de jeudi à dimanche"), ("couture".into(), t.add(2), Some(t.add(5)), None));
+        assert_eq!(p("Vacances du vendredi au mardi"), ("Vacances".into(), t.add(3), Some(t.add(7)), None));
+        assert_eq!(p("Trip from Thursday to Sunday"), ("Trip".into(), t.add(2), Some(t.add(5)), None));
+        assert_eq!(p("Dentiste jeudi à 15h"), ("Dentiste".into(), t.add(2), None, Some(900)));
+        assert_eq!(p("Ski demain jusqu'à samedi"), ("Ski".into(), t.add(1), Some(t.add(4)), None));
     }
     #[test]
     fn a_page_of_another_day() {

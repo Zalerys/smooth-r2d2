@@ -71,6 +71,10 @@ pub struct Words {
     pub short: Phrases,
     /// Stand before a day or a time and go with it, such as "on".
     pub joiners: Phrases,
+    /// Before the first day of a stretch of days, such as "from".
+    pub from: Phrases,
+    /// Between the first and the last day of it, such as "to".
+    pub until: Phrases,
     /// Those of them that only stand before a time.
     pub at: Phrases,
     pub am: Phrases,
@@ -96,6 +100,8 @@ impl Words {
             "days" => return self.days = value.split('|').map(list).collect(),
             "short" => &mut self.short,
             "joiners" => &mut self.joiners,
+            "from" => &mut self.from,
+            "until" => &mut self.until,
             "at" => &mut self.at,
             "am" => &mut self.am,
             "pm" => &mut self.pm,
